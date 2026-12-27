@@ -730,6 +730,7 @@ body[data-v=today] #move{margin-inline:16px}@media(min-width:900px){body[data-v=
 .grid .cellName{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:var(--rows);max-width:100%;line-height:16px;overflow:hidden;text-overflow:ellipsis;overflow-wrap:anywhere}
 
 </style>
+<link rel="stylesheet" href="updates.css">
 </head>
 <body data-v="today">
 <div id="wrap">
@@ -1323,7 +1324,7 @@ const subHue = s => { const i = SUBS.indexOf(s); return i >= 0 ? [25, 255, 60, 3
 
 const COL = ['courses', 'sessions', 'tasks', 'goals', 'timetables', 'daytypes', 'days', 'exams', 'study', 'state'], S = {}, srv = {}, got = {}, Q = {};
 COL.forEach(c => { S[c] = {}; srv[c] = new Set });
-let cloud = null, db = null, dead = '', demo = false, T = now(), sel = T, view = 'today', cid = '', wide = 8, open_ = new Set, showDone = false, ttId = '', ttEdit = false, paintType = null, monthOf = T.slice(0, 7), flash = '';
+let cloud = null, inbox = null, db = null, dead = '', demo = false, T = now(), sel = T, view = 'today', cid = '', wide = 8, open_ = new Set, showDone = false, ttId = '', ttEdit = false, paintType = null, monthOf = T.slice(0, 7), flash = '';
 const obj = x => x && typeof x === 'object' && !Array.isArray(x);
 const merge = (a, b) => { const o = { ...a }; for (const k in b) o[k] = obj(b[k]) ? merge(obj(o[k]) ? o[k] : {}, b[k]) : b[k]; return o };
 const ready = () => db && !dead && COL.every(c => got[c]);
@@ -1354,10 +1355,13 @@ async function boot() { const t = setTimeout(() => { if (!ready()) { slow = true
     try { const m = await import('./cloud.js'); cloud = await m.connect({ onWait: stat, onFail: lost }); if (!cloud) { clearTimeout(t); gate(m.login); return } db = cloud.db }
     catch { clearTimeout(t); dead = '저장소에 연결하지 못했어요. 인터넷을 확인하고 페이지를 다시 열어 주세요.'; stat(); draw(); return } }
   if (!db) { clearTimeout(t); dead = '이 화면에서는 저장소에 연결할 수 없어요. Claude에 로그인한 상태로 다시 열어 주세요.'; stat(); draw(); return }
+  if (cloud) import('./updates.js').then(m => inbox = m.start({ S, put, together, remove, E, toast, ready, periods: s => S.timetables[dayIds(s)[0]]?.periods || [] }), () => {});
   COL.forEach(c => db.collection(c).onSnapshot(s => { const n = {}; s.docs.forEach(d => n[d.id] = d.data());
     for (const p in Q) { const [k, id] = p.split('/'); if (k === c) { if (S[c][id]) n[id] = S[c][id]; else delete n[id] } }
     S[c] = n; srv[c] = new Set(s.docs.map(d => d.id)); const first = !ready(); if (!s.metadata.fromCache) got[c] = true; if (ready()) { clearTimeout(t); slow = false } stat(); if (!first || ready()) draw(first ? 'in' : '') },
     lost)) }
+/* 되돌리기 안내 없이 지운다(채팅에서 받은 것을 되돌릴 때) */
+function remove(paths) { if (!can()) return; paths.forEach(p => { const [c, id] = p.split('/'); delete S[c][id]; job(p, { del: true }) }); draw('data') }
 function lost(e) { dead = e?.code === 'permission-denied' ? '저장소가 접근을 막았어요. Firestore의 보안 규칙을 확인해 주세요.' : '저장소 연결이 끊겼어요. 페이지를 다시 열어 주세요.'; stat() }
 
 /* ---- 로그인 화면 ---- */
@@ -1375,7 +1379,7 @@ async function loadMove(input) { const f = input.files[0]; input.value = ''; if 
   const add = l.filter(x => { const [c, id] = x.p.split('/'); return !S[c][id] }); if (!add.length) return toast('이미 모두 들어 있어요.');
   together(() => add.forEach(x => put(x.p, x.d, true))); toast(add.length + '개를 넣었어요.' + (add.length < l.length ? ' 이미 있던 ' + (l.length - add.length) + '개는 그대로 두었어요.' : '')) }
 const pickMove = '<label class="b pickMove"><input type="file" accept=".json,application/json" data-move>기록 파일 불러오기</label>';
-const account = () => !cloud ? '' : `<section>${sec('기록 보관')}<p style="color:var(--soft);font-size:15px">${E(cloud.email)} 계정에 저장하고 있어요.</p><div class="bt">${pickMove}<button class="b" data-a="logout">로그아웃</button></div></section>`;
+const account = () => !cloud ? '' : `<section>${sec('기록 보관')}<p style="color:var(--soft);font-size:15px">${E(cloud.email)} 계정에 저장하고 있어요.</p><div class="bt"><button class="b p" data-a="inbox">채팅에서 받기</button>${pickMove}<button class="b" data-a="logout">로그아웃</button></div></section>`;
 document.addEventListener('change', e => { if (e.target.matches?.('[data-move]')) loadMove(e.target) });
 
 /* =====================================================================
@@ -2658,6 +2662,7 @@ const A = {
   },
   ttopen(d) { ttEdit = false; const sm = ttId === d.i; ttId = sm ? '' : d.i; if (!sm && !filled(S.timetables[d.i]) && can()) ttEdit = true; $('#ttb')?.remove(); draw(); if (!sm && !calm()) $('#ttb')?.animate([{opacity:0,transform:'translateY(-8px)'},{opacity:1,transform:'none'}],{duration:320,easing:easeFlow});
     if (ttEdit) $('#ttb input')?.focus({ preventScroll: true }) }, ttedit(d) { if (!can()) return; ttEdit = true; $('#ttb')?.remove(); draw(); (d?.k && $('#c-' + d.k) || $('#ttb input'))?.focus() }, ttcancel() { ttEdit = false; $('#ttb')?.remove(); draw() },
+  inbox() { inbox ? inbox.home() : toast('아직 불러오는 중이에요. 잠시 뒤에 다시 눌러 주세요.') },
   logout(d, b) { if (cloud.waiting() || Object.keys(Q).length) return toast('아직 저장 중인 내용이 있어요. 연결된 뒤에 로그아웃해 주세요.'); if (ask(b, '정말 로그아웃')) cloud.logout() },
   ttsave:saveTable
 };

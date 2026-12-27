@@ -1,0 +1,21 @@
+/* 채팅에서 받기 */
+#upNote{position:fixed;z-index:8;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom,0px));margin:auto;max-width:520px;background:var(--ink);color:var(--bg);border-radius:16px;padding:6px 6px 6px 16px;display:flex;align-items:center;gap:4px;font-size:15px;line-height:1.4}
+#upNote span{flex:1}#upNote button{min-height:44px;padding:0 12px;font-weight:700;color:inherit;border-radius:12px;white-space:nowrap}#upNote .p{background:var(--bg);color:var(--ink)}
+@media(min-width:900px){#upNote{left:auto;right:24px;bottom:24px;margin:0;width:460px}}
+.upBox{padding:18px 20px calc(20px + env(safe-area-inset-bottom,0px))}
+.upHead{display:flex;align-items:center;justify-content:space-between}.upHead h2{font-size:21px;font-weight:780;letter-spacing:-.03em;margin:0;outline:none}
+.upBox h3{font-size:16.5px;font-weight:750;margin:20px 0 6px}
+.upSoft{font-size:15.5px;line-height:1.55;color:var(--soft);margin:6px 0 10px}.upName{font-size:17px;font-weight:700;margin:6px 0 0}
+.upTip{font-size:15px;line-height:1.5;background:var(--fill);border-radius:12px;padding:10px 14px;margin:10px 0}
+.upGo{display:block;width:100%;min-height:52px;border-radius:15px;background:var(--ac);color:var(--on);font-weight:700;font-size:16.5px;text-align:center;margin-top:10px}.upGo:disabled{opacity:.6}.upGo.second{background:var(--fill);color:var(--ink)}
+.upLow{min-height:46px;padding:0 10px;font-weight:650;font-size:15px;color:var(--ac);border-radius:10px}
+.upRow{display:block;width:100%;text-align:left;padding:14px 16px;border-radius:16px;background:var(--acb);margin-bottom:8px}.upRow b{display:block;font-size:16px;font-weight:720}.upRow span{font-size:14.5px;color:var(--soft)}
+.upItem{display:block;padding:11px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.upItem i{font-style:normal;font-size:13px;font-weight:650;color:var(--soft);background:var(--fill);border-radius:7px;padding:2px 7px;margin-right:7px}.upItem>b,.upItem>span>b{font-size:15.5px;font-weight:700}
+.upLine{display:block;font-size:14.5px;line-height:1.55;margin-top:3px}.upLine em{font-style:normal;color:var(--soft);margin-right:4px}.upLine b{font-weight:650}.upLine s{color:var(--soft)}
+.upPick{display:flex;gap:12px;align-items:flex-start}.upPick input{width:22px;height:22px;flex:none;margin:1px 0 0;accent-color:var(--ac)}.upPick>span{min-width:0}
+.upFoot{position:sticky;bottom:0;background:var(--up);padding:4px 0 2px;margin-top:12px}.upFoot>div{display:flex;justify-content:center;gap:8px}
+.upLog{border-bottom:1px solid var(--line)}.upLog summary{display:block;padding:11px 0;min-height:44px;cursor:pointer}.upLog summary b{display:block;font-size:15.5px;font-weight:680}.upLog summary span{font-size:14px;color:var(--soft)}
+.upLog pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;font-size:14.5px;line-height:1.55;margin:0 0 6px}
+.upKey{display:block;font:500 13px/1.5 ui-monospace,Menlo,monospace;background:var(--fill);border-radius:12px;padding:12px 14px;overflow-wrap:anywhere;user-select:all;-webkit-user-select:all}
+[data-a=inbox][data-n]:not([data-n=""])::after{content:attr(data-n);display:inline-grid;place-items:center;min-width:20px;height:20px;margin-left:7px;border-radius:10px;background:var(--ac);color:var(--on);font-size:13px;font-weight:750}
