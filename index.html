@@ -718,6 +718,15 @@ body[data-v=today] .day p{overflow-wrap:anywhere}
 #view .grid .ev{display:flex;flex-direction:column;justify-content:center;align-items:center}
 .groupEv span,.groupEv strong,.groupEv small{flex-shrink:0;max-width:100%}
 .grid .dy{min-width:0}
+#demo a{margin-left:auto;padding:10px 0 10px 12px;color:var(--ac);font-weight:700;white-space:nowrap}
+#move{margin:10px var(--sp,16px) 14px;padding:16px;border-radius:18px;background:var(--acb)}#move p{margin:3px 0 12px;font-size:15px;color:var(--soft)}
+body[data-v=today] #move{margin-inline:16px}@media(min-width:900px){body[data-v=today] #move{margin-inline:0}}
+.pickMove{position:relative;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}.pickMove input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}.pickMove:focus-within{outline:3px solid var(--ac);outline-offset:2px}
+#gate{position:fixed;inset:0;z-index:50;display:grid;place-items:end center;padding:20px 20px max(28px,env(safe-area-inset-bottom));background:url(art/sunrise-bg.webp) 50% 40%/cover var(--bg)}
+.gateCard{width:min(380px,100%);padding:28px 24px 14px;border-radius:26px;background:var(--bg);text-align:center}.gateCard svg{width:52px;height:52px}
+.gateCard h1{font-size:28px;font-weight:800;letter-spacing:-.02em}.gateCard p{margin-top:4px;color:var(--soft);font-size:15.5px}.gateCard .b{width:100%;min-height:52px;margin-top:20px;font-size:16.5px}.gateCard .b:disabled{opacity:.6}
+.gateCard #gateEr{color:var(--red);font-size:14.5px;margin-top:10px}.gateCard #gateEr:empty{display:none}.gateCard a{display:inline-block;padding:14px;color:var(--soft);font-size:15px}
+@media(min-width:700px){#gate{place-items:center}}
 .grid .cellName{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:var(--rows);max-width:100%;line-height:16px;overflow:hidden;text-overflow:ellipsis;overflow-wrap:anywhere}
 
 </style>
@@ -747,7 +756,8 @@ body[data-v=today] .day p{overflow-wrap:anywhere}
 <div id="right">
 <header id="bar"><h1 id="h1">내 플래너</h1><button class="theme" data-a="theme" aria-label="화면 밝기 전환"></button><button class="pill num" data-a="dday" id="pill"><canvas id="pc" aria-hidden="true"></canvas><span></span></button></header>
 <div id="state" role="status"><span>불러오는 중이에요.</span></div>
-<div id="demo" hidden><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.3"/></svg>예시 화면 · 변경 사항은 저장되지 않아요.</div>
+<div id="demo" hidden><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.3"/></svg><span>예시 화면 · 변경 사항은 저장되지 않아요.</span><a href="./">내 기록 열기</a></div>
+<div id="move" hidden><b>아직 기록이 없어요</b><p>옮길 기록 파일이 있으면 불러오고, 없으면 바로 추가해 보세요.</p><label class="b p pickMove"><input type="file" accept=".json,application/json" data-move>기록 파일 불러오기</label></div>
 <main><div id="view"></div></main>
 </div></div>
 <nav aria-label="화면">
@@ -765,6 +775,10 @@ body[data-v=today] .day p{overflow-wrap:anywhere}
 <button class="theme sideTheme" data-a="theme" aria-label="화면 밝기 전환"></button>
 </nav>
 <button id="fab" data-a="add" aria-label="추가"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>추가하기</span></button>
+<div id="gate" role="dialog" aria-modal="true" aria-labelledby="gateT" hidden><div class="gateCard">
+  <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M19 34C8 34 3 27 3 16c11 0 17 8 16 18" fill="#89b873"/><path d="M21 34c14-2 18-11 16-23-12 2-19 10-16 23" fill="#338269"/><path d="M19 19C12 15 12 9 17 3c7 4 8 10 2 16Z" fill="#e7a04a"/></svg>
+  <h1 id="gateT">하루숲</h1><p>로그인하면 어느 기기에서나 같은 기록이 열려요.</p>
+  <button class="b p" id="gateIn">Google로 로그인</button><p id="gateEr" role="alert"></p><a href="?demo">예시 화면 둘러보기</a></div></div>
 <dialog id="dlg" role="dialog" aria-modal="true" aria-labelledby="sheet-title"></dialog>
 <div id="toast" role="status" aria-atomic="true" hidden></div>
 <script>
@@ -1274,7 +1288,7 @@ function drawNumber(post,first,dir=0,loaded=false,instant=false) {
 
 /* =====================================================================
    2. 도구와 저장
-   저장은 window.claude.use('db') 하나로만 한다. 경로와 필드 이름은 바꾸면 안 된다.
+   저장은 cloud.js가 넘겨주는 db(Firebase) 하나로만 한다. 경로와 필드 이름은 바꾸면 안 된다.
      courses/<id>    {name,short,teacher,mode,total,days[],start,end,from,to,per,note,order}
      sessions/<강좌>-<회차> {course,n,topic,date,shift,seen,hw:[{t,d}],hwp,hwd,hwdue,start,end,note}
      tasks/<id>      {title,kind:'school'|'todo',subject,due,on,time,p,done,doneAt,steps:[{t,d}],note}
@@ -1290,8 +1304,9 @@ const $ = s => document.querySelector(s), E = s => String(s ?? '').replace(/[&<>
 const DN = '일월화수목금토', p2 = n => String(n).padStart(2, '0');
 const ymd = d => d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()), D = s => { const [a, b, c] = s.split('-'); return new Date(+a, b - 1, +c) };
 const plus = (s, n) => { const d = D(s); d.setDate(d.getDate() + n); return ymd(d) }, dow = s => D(s).getDay();
-/* ?now=2027-11-18T08:00 처럼 열면 그 날로 시험해 볼 수 있다(claude.ai 밖에서만) */
-const fake = (() => { try { const q = !window.claude && new URLSearchParams(location.search).get('now'); return q && Number.isFinite(Date.parse(q)) ? new Date(q) - Date.now() : 0 } catch { return 0 } })();
+/* ?demo 는 예시 화면, ?now=2027-11-18T08:00 은 그 날로 맞춘 예시 화면이다. 실제 기록에는 연결하지 않는다. */
+const DEMO = !window.claude && (location.protocol === 'file:' || ['demo', 'now'].some(k => new URLSearchParams(location.search).has(k)));
+const fake = (() => { try { const q = DEMO && new URLSearchParams(location.search).get('now'); return q && Number.isFinite(Date.parse(q)) ? new Date(q) - Date.now() : 0 } catch { return 0 } })();
 const clock = () => new Date(Date.now() + fake), now = () => ymd(clock()), hm = () => { const d = clock(); return d.getHours() * 60 + d.getMinutes() };
 const diff = (a, b) => Math.round((D(a) - D(b)) / 864e5), mon = s => plus(s, -((dow(s) + 6) % 7)), md = s => { const d = D(s); return (d.getMonth() + 1) + '/' + d.getDate() }, mdw = s => md(s) + ' ' + DN[dow(s)];
 const isD = s => typeof s === 'string' && /^\d{4}-\d\d-\d\d$/.test(s) && ymd(D(s)) === s,
@@ -1308,7 +1323,7 @@ const subHue = s => { const i = SUBS.indexOf(s); return i >= 0 ? [25, 255, 60, 3
 
 const COL = ['courses', 'sessions', 'tasks', 'goals', 'timetables', 'daytypes', 'days', 'exams', 'study', 'state'], S = {}, srv = {}, got = {}, Q = {};
 COL.forEach(c => { S[c] = {}; srv[c] = new Set });
-let db = null, dead = '', demo = false, T = now(), sel = T, view = 'today', cid = '', wide = 8, open_ = new Set, showDone = false, ttId = '', ttEdit = false, paintType = null, monthOf = T.slice(0, 7), flash = '';
+let cloud = null, db = null, dead = '', demo = false, T = now(), sel = T, view = 'today', cid = '', wide = 8, open_ = new Set, showDone = false, ttId = '', ttEdit = false, paintType = null, monthOf = T.slice(0, 7), flash = '';
 const obj = x => x && typeof x === 'object' && !Array.isArray(x);
 const merge = (a, b) => { const o = { ...a }; for (const k in b) o[k] = obj(b[k]) ? merge(obj(o[k]) ? o[k] : {}, b[k]) : b[k]; return o };
 const ready = () => db && !dead && COL.every(c => got[c]);
@@ -1328,15 +1343,40 @@ async function flush(path) { const j = Q[path]; if (!j || j.busy) return; j.busy
 let slow = false;
 function stat() { const el = $('#state'), bad = Object.values(Q).filter(j => j.err && !j.busy); let t = '', b = '';
   if (dead) t = dead; else if (bad.length) { t = bad.some(j => j.err.code === 'quota_exceeded') ? '저장 공간이 가득 차서 ' + bad.length + '개를 저장하지 못했어요.' : bad.length + '개가 아직 저장되지 않았어요. 이 화면을 닫으면 사라져요.'; b = '<button class="b" data-a="retry">다시 저장</button>' }
+  else if (cloud?.waiting()) t = '인터넷이 끊겨 있어요. 적은 내용은 이 기기에 두었다가 연결되면 저장해요.';
   else if (!ready()) t = slow ? '저장된 내용을 아직 못 불러왔어요. 연결을 확인해 주세요.' : '불러오는 중이에요.';
+  $('#move').hidden = !(cloud && ready() && !COL.some(c => Object.keys(S[c]).length));
   el.hidden = !t; el.className = dead || bad.length || slow ? 'bad' : ''; el.innerHTML = '<span>' + E(t) + '</span>' + b }
 async function boot() { const t = setTimeout(() => { if (!ready()) { slow = true; stat() } }, 10000);
-  if (window.claude?.use) { try { db = await window.claude.use('db') } catch { db = null } } else { db = demoDb(); demo = true; $('#demo').hidden = false }
+  if (window.claude?.use) { try { db = await window.claude.use('db') } catch { db = null } }
+  else if (DEMO) { db = demoDb(); demo = true; $('#demo').hidden = false; $('#demo a').hidden = location.protocol === 'file:' }
+  else {
+    try { const m = await import('./cloud.js'); cloud = await m.connect({ onWait: stat, onFail: lost }); if (!cloud) { clearTimeout(t); gate(m.login); return } db = cloud.db }
+    catch { clearTimeout(t); dead = '저장소에 연결하지 못했어요. 인터넷을 확인하고 페이지를 다시 열어 주세요.'; stat(); draw(); return } }
   if (!db) { clearTimeout(t); dead = '이 화면에서는 저장소에 연결할 수 없어요. Claude에 로그인한 상태로 다시 열어 주세요.'; stat(); draw(); return }
   COL.forEach(c => db.collection(c).onSnapshot(s => { const n = {}; s.docs.forEach(d => n[d.id] = d.data());
     for (const p in Q) { const [k, id] = p.split('/'); if (k === c) { if (S[c][id]) n[id] = S[c][id]; else delete n[id] } }
     S[c] = n; srv[c] = new Set(s.docs.map(d => d.id)); const first = !ready(); if (!s.metadata.fromCache) got[c] = true; if (ready()) { clearTimeout(t); slow = false } stat(); if (!first || ready()) draw(first ? 'in' : '') },
-    () => { dead = '저장소 연결이 끊겼어요. 페이지를 다시 열어 주세요.'; stat() })) }
+    lost)) }
+function lost(e) { dead = e?.code === 'permission-denied' ? '저장소가 접근을 막았어요. Firestore의 보안 규칙을 확인해 주세요.' : '저장소 연결이 끊겼어요. 페이지를 다시 열어 주세요.'; stat() }
+
+/* ---- 로그인 화면 ---- */
+const LOGIN_ERR = { 'auth/popup-blocked': '로그인 창이 막혔어요. 팝업을 허용하고 다시 눌러 주세요.', 'auth/popup-closed-by-user': '로그인 창이 닫혔어요. 다시 눌러 주세요.', 'auth/cancelled-popup-request': '', 'auth/network-request-failed': '인터넷 연결을 확인하고 다시 눌러 주세요.',
+  'auth/unauthorized-domain': 'Firebase에 이 주소가 아직 등록되지 않았어요. Authentication의 승인된 도메인에 ' + location.hostname + '을(를) 추가해 주세요.', 'auth/operation-not-allowed': 'Firebase에서 Google 로그인이 아직 꺼져 있어요.', 'auth/configuration-not-found': 'Firebase에서 Authentication을 아직 시작하지 않았어요.' };
+function gate(login) { const g = $('#gate'), b = $('#gateIn'), er = $('#gateEr'); $('#state').hidden = true; $('#wrap').inert = $('nav').inert = true; $('#fab').hidden = true; g.hidden = false; b.focus({ preventScroll: true });
+  b.onclick = async () => { b.disabled = true; er.textContent = '';
+    try { await login(); location.reload() } catch (e) { b.disabled = false; er.textContent = LOGIN_ERR[e?.code] ?? '로그인하지 못했어요. (' + (e?.code || '알 수 없는 오류') + ')' } } }
+
+/* ---- 기록 파일 불러오기: 이미 있는 항목은 건드리지 않고 없는 것만 넣는다 ---- */
+function readMove(text) { let j; try { j = JSON.parse(text) } catch { return '파일을 읽지 못했어요. 플래너 기록 파일이 맞는지 확인해 주세요.' }
+  const good = x => { if (!x || typeof x.p !== 'string' || !obj(x.d)) return false; const [c, id, ...z] = x.p.split('/'); return COL.includes(c) && !!id && !z.length && !/^(\.{1,2}|__.*__)$/.test(id) && (!['days', 'study'].includes(c) || isD(id)) };
+  return j?.planner === 1 && Array.isArray(j.docs) && j.docs.length && j.docs.every(good) ? j.docs : '플래너 기록 파일이 아니에요.' }
+async function loadMove(input) { const f = input.files[0]; input.value = ''; if (!f || !can()) return; const l = readMove(await f.text()); if (typeof l === 'string') return toast(l);
+  const add = l.filter(x => { const [c, id] = x.p.split('/'); return !S[c][id] }); if (!add.length) return toast('이미 모두 들어 있어요.');
+  together(() => add.forEach(x => put(x.p, x.d, true))); toast(add.length + '개를 넣었어요.' + (add.length < l.length ? ' 이미 있던 ' + (l.length - add.length) + '개는 그대로 두었어요.' : '')) }
+const pickMove = '<label class="b pickMove"><input type="file" accept=".json,application/json" data-move>기록 파일 불러오기</label>';
+const account = () => !cloud ? '' : `<section>${sec('기록 보관')}<p style="color:var(--soft);font-size:15px">${E(cloud.email)} 계정에 저장하고 있어요.</p><div class="bt">${pickMove}<button class="b" data-a="logout">로그아웃</button></div></section>`;
+document.addEventListener('change', e => { if (e.target.matches?.('[data-move]')) loadMove(e.target) });
 
 /* =====================================================================
    3. 계산: 인강 회차, 할 일, 시간표
@@ -1958,7 +1998,7 @@ const V = {
       ${subs.length ? `<div style="margin-top:14px">${subs.map(s => `<div class="hb"><span>${E(s)}</span><i data-g="s.${E(s)}" style="width:${by[s] / by[subs[0]] * 100}%;background:${subCol(s)}"></i><span class="num">${dur(by[s])}</span></div>`).join('')}</div>` : ''}</section>
       <section>${sec(mon(day) === mon(T) ? '이번 주' : md(W[0]) + ' – ' + md(W[6]), `<span class="num" style="color:var(--soft);font-weight:600">${dur(wm.reduce((a, b) => a + b, 0))}</span>`)}<div class="wb num">${W.map((s, i) => `<div class="${s === T ? '' : wm[i] ? '' : 'off'}">${wm[i] ? (wm[i] >= 60 ? (Math.round(wm[i] / 6) / 10) + 'h' : wm[i] + 'm') : ''}<i data-gy="w${i}" style="height:${wm[i] / top * 100}px"></i><span style="${s === T ? 'color:var(--ac);font-weight:800' : ''}">${DN[dow(s)]}</span></div>`).join('')}</div></section>
       <section>${sec('10분 칸', '<button data-a="rec" data-f="rec">직접 적기</button>')}<div class="ten num" role="img" aria-label="${mdw(day)} 공부한 때를 10분 칸으로">${hrs.map(h => `<span>${h}</span>${[0, 1, 2, 3, 4, 5].map(k => { const c = cells[h * 6 + k]; return `<i>${c ? `<i style="display:block;height:100%;border-radius:0;width:${Math.min(100, c.reduce((a, x) => a + x[1], 0) * 10)}%;background:${subCol(c[0][0])}"></i>` : ''}</i>` }).join('')}`).join('')}</div></section>
-      ${studyOf(day).length ? `<section>${sec(day === T ? '오늘 기록' : mdw(day) + ' 기록')}${studyOf(day).map((x, i) => `<button class="exm" data-a="rec" data-f="rec" data-i="${i}" style="grid-template-columns:18px minmax(0,1fr) auto"><i class="dot" style="background:${subCol(x.sub)}"></i><b>${E(x.sub)}</b><span class="num" style="color:var(--soft)">${E(x.s)} · ${dur(+x.m)}</span></button>`).join('')}</section>` : ''}</div>` },
+      ${studyOf(day).length ? `<section>${sec(day === T ? '오늘 기록' : mdw(day) + ' 기록')}${studyOf(day).map((x, i) => `<button class="exm" data-a="rec" data-f="rec" data-i="${i}" style="grid-template-columns:18px minmax(0,1fr) auto"><i class="dot" style="background:${subCol(x.sub)}"></i><b>${E(x.sub)}</b><span class="num" style="color:var(--soft)">${E(x.s)} · ${dur(+x.m)}</span></button>`).join('')}</section>` : ''}${account()}</div>` },
 
   exams() { const l = exams(), t = target(), has = l.some(e => e.date === t.date && e.main), all = (has ? l : [...l, { ...t, main: true }]).sort((a, b) => (a.date || a.month + '-99').localeCompare(b.date || b.month + '-99')), sc = l.filter(e => Object.values(e.scores || {}).some(x => x.g || x.r));
     const line = e => { const n = e.date ? diff(e.date, T) : null; return `<button class="exm ${n !== null && n < 0 ? 'past' : ''}" ${e.id ? `data-a="form" data-f="exam" data-i="${E(e.id)}"` : 'data-a="dday"'}><span class="d num">${n === null ? E(+(e.month || '').slice(5) || '?') + '월' : dn(n)}</span><div><b>${E(e.title)}</b><p>${e.date ? `${E(e.date.slice(0, 4))}년 ${+e.date.slice(5, 7)}월 ${+e.date.slice(8)}일 ${DN[dow(e.date)]}요일` : '날짜를 알게 되면 적어 주세요'}${e.note ? ' · ' + E(e.note) : ''}</p></div></button>` };
@@ -2618,6 +2658,7 @@ const A = {
   },
   ttopen(d) { ttEdit = false; const sm = ttId === d.i; ttId = sm ? '' : d.i; if (!sm && !filled(S.timetables[d.i]) && can()) ttEdit = true; $('#ttb')?.remove(); draw(); if (!sm && !calm()) $('#ttb')?.animate([{opacity:0,transform:'translateY(-8px)'},{opacity:1,transform:'none'}],{duration:320,easing:easeFlow});
     if (ttEdit) $('#ttb input')?.focus({ preventScroll: true }) }, ttedit(d) { if (!can()) return; ttEdit = true; $('#ttb')?.remove(); draw(); (d?.k && $('#c-' + d.k) || $('#ttb input'))?.focus() }, ttcancel() { ttEdit = false; $('#ttb')?.remove(); draw() },
+  logout(d, b) { if (cloud.waiting() || Object.keys(Q).length) return toast('아직 저장 중인 내용이 있어요. 연결된 뒤에 로그아웃해 주세요.'); if (ask(b, '정말 로그아웃')) cloud.logout() },
   ttsave:saveTable
 };
 document.addEventListener('change', e => {
