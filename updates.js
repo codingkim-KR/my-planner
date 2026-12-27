@@ -64,17 +64,18 @@ export function compare(d, cur, w, path = [], out = { go: [], clash: [] }) {
 
 export function start({ S, put, together, remove, E, toast, periods, ready }) {
   const NAMES = { courses: '강좌', sessions: '인강', tasks: '과제', goals: '목표', timetables: '시간표', daytypes: '날짜 유형', days: '날짜', exams: '시험', study: '공부 기록' };
-  const FIELD = { title: '제목', name: '이름', short: '짧은 이름', teacher: '선생님', mode: '방식', total: '총 회차', days: '요일', start: '시작', end: '끝', from: '시작하는 날', to: '끝나는 날', per: '하루 회차', note: '메모', order: '순서', course: '강좌', n: '회차', topic: '내용', date: '날짜', shift: '날짜 고정', seen: '들음', hw: '숙제', hwp: '숙제 진행', hwd: '숙제 완료', hwdue: '숙제 마감', kind: '종류', subject: '과목', due: '마감', on: '하는 날', time: '시각', p: '진행', done: '완료', doneAt: '끝낸 날', steps: '단계', target: '목표', unit: '단위', step: '한 번에', now: '지금까지', log: '기록', more: '다른 기간', add: '함께 보기', hol: '공휴일에도 보기', place: '장소', color: '색', periods: '교시', cells: '칸', cut: '빼는 시각', blocks: '일정', type: '날짜 유형', tt: '시간표', off: '학교 수업 없음', month: '월', main: '목표 시험', scores: '성적', list: '공부한 시간' };
-  const DAY = '일월화수목금토', WORD = { school: '학교', todo: '할 일', csat: '수능', mock: '모의고사', live: '라이브', video: '녹화', keep: '그대로', replace: '모두 바꾸기' };
+  const FIELD = { title: '제목', name: '이름', short: '짧은 이름', teacher: '선생님', mode: '방식', total: '총 회차', days: '요일', start: '시작', end: '끝', from: '시작하는 날', to: '끝나는 날', per: '하루 회차', note: '메모', order: '순서', course: '강좌', n: '회차', topic: '내용', date: '날짜', shift: '날짜 고정', seen: '들음', hw: '숙제', hwp: '숙제 진행', hwd: '숙제 완료', hwdue: '숙제 마감', kind: '종류', subject: '과목', due: '마감', on: '하는 날', time: '시각', p: '진행', done: '완료', doneAt: '끝낸 날', steps: '단계', target: '목표', unit: '단위', step: '한 번에', now: '지금까지', log: '기록', more: '다른 기간', add: '함께 보기', hol: '공휴일에도 보기', place: '장소', color: '색', periods: '교시', cells: '칸', cut: '빼는 시각', blocks: '일정', type: '날짜 유형', tt: '시간표', off: '학교 수업 없음', month: '월', main: '목표 시험', scores: '성적', list: '공부한 시간', plans: '할 일', track: '구분', part: '시험 구분' };
+  const DAY = '일월화수목금토', WORD = { mid: '중간고사', final: '기말고사', naesin: '내신 대비', etc: '그 밖', school: '학교', todo: '할 일', csat: '수능', mock: '모의고사', live: '라이브', video: '녹화', keep: '그대로', replace: '모두 바꾸기' };
   const span = x => [x.s ?? x.from ?? '', x.e ?? x.to ?? ''].filter(Boolean).join('–');
   const say = (v, key, c) => v === true ? '예' : v === false ? '아니요' : blank(v) ? '비어 있음'
     : key === 'days' && Array.isArray(v) ? v.map(i => DAY[+i] ?? i).join('·') : key === 'type' ? S.daytypes[v]?.name || String(v) : key === 'tt' ? S.timetables[v]?.name || String(v) : key === 'course' ? S.courses[v]?.name || String(v)
-    : key === 'cells' && v === '-' ? '빼기' : (key === 'kind' || key === 'mode') && WORD[v] ? WORD[v]
+    : key === 'cells' && v === '-' ? '빼기' : key === 'track' && v === 'csat' ? '수능 대비' : ['kind', 'mode', 'track', 'part'].includes(key) && WORD[v] ? WORD[v]
     : key === 'mode' && v === 'cut' ? '정한 시각부터 빼기' : key === 'p' || key === 'hwp' ? v + '%'
     : Array.isArray(v) ? v.map(x => isMap(x) ? [span(x), x.l ?? x.t ?? x.sub ?? '', x.m !== undefined ? x.m + '분' : '', x.d === true ? '(완료)' : ''].filter(Boolean).join(' ') : String(x)).join(', ')
     : isMap(v) ? Object.entries(v).map(([k, x]) => k + ' ' + say(x)).join(', ') : String(v);
   function where(path, p, d) {
     const [c, id] = p.split('/'), k = path[0];
+    if (k === 'plans' && path[1]) { const m = path[1].match(/^(\d)-(\d+)$/), l = m && (d.periods || S.timetables[id]?.periods || [])[m[2]]?.l; return (m ? DAY[m[1]] + ' ' + (l || '') : path[1]) + (path[2] === 'd' ? ' 다 함' : ' 할 일') }
     if (k === 'cells' && path[1]) { const [a, b] = path[1].split('-');
       if (c === 'timetables') { const l = (d.periods || S.timetables[id]?.periods || [])[b]?.l; return DAY[a] + ' ' + (l || +b + 1 + '번째 칸') }
       return periods(id)[a]?.l || +a + 1 + '번째 칸' }
@@ -160,8 +161,10 @@ export function start({ S, put, together, remove, E, toast, periods, ready }) {
     return { add, mod, clash, gone, same, print: canon([add.map(x => x.p), mod.map(m => [m.x.p, m.l]), clash.map(m => [m.x.p, m.l]), gone.map(x => x.p)]) }
   }
   const kindOf = p => '<i>' + NAMES[p.split('/')[0]] + '</i>';
-  const diffs = (m) => m.l.map(([p, a, b]) => `<span class="upLine"><em>${E(where(p, m.x.p, m.x.d))}</em> <s>${E(say(a, p[0]))}</s> → <b>${E(say(b, p[0]))}</b></span>`).join('');
-  const fresh = x => { const g = {}; leaves(x.d).forEach(([p, v]) => { if (blank(v) || v === false) return; const cell = p[0] === 'cells' && p[1]; (g[cell ? 'cells' : p.join(' ')] ??= []).push(cell ? where(p, x.p, x.d) + ' ' + say(v, 'cells') : say(v, p[0])) }); return Object.entries(g).map(([k, l]) => `<span class="upLine"><em>${E(FIELD[k] || k.split(' ').map((q, i) => i ? q : FIELD[q] || q).join(' '))}</em> <b>${E(l.join(', '))}</b></span>`).join('') };
+  /* 비어 있던 묶음을 채울 때는 묶음 안의 칸을 하나씩 보여 준다 */
+  const each = l => l.flatMap(([p, a, b]) => isMap(b) && blank(a) ? leaves(b).filter(([, v]) => !blank(v) && v !== false).map(([q, v]) => [[...p, ...q], undefined, v]) : [[p, a, b]]);
+  const diffs = m => each(m.l).map(([p, a, b]) => `<span class="upLine"><em>${E(where(p, m.x.p, m.x.d))}</em> <s>${E(say(a, p[0]))}</s> → <b>${E(say(b, p[0]))}</b></span>`).join('');
+  const fresh = x => { const g = {}; leaves(x.d).forEach(([p, v]) => { if (blank(v) || v === false) return; const cell = (p[0] === 'cells' || p[0] === 'plans') && p[1]; (g[cell ? p[0] : p.join(' ')] ??= []).push(cell ? where(p, x.p, x.d) + ' ' + say(v, 'cells') : say(v, p[0])) }); return Object.entries(g).map(([k, l]) => `<span class="upLine"><em>${E(FIELD[k] || k.split(' ').map((q, i) => i ? q : FIELD[q] || q).join(' '))}</em> <b>${E(l.join(', '))}</b></span>`).join('') };
   function review(pack, moved) {
     if (!ready()) return; const w = work(pack), done = log()[pack.id];
     if (done && done.st !== 'no') return sheet('이미 처리한 내용이에요', '<p class="upSoft">' + E(pack.title) + '은(는) ' + when(done.at) + '에 다른 화면에서 처리했어요.</p><button type="button" class="upGo" data-u="home">받은 내역 보기</button>');
@@ -189,7 +192,7 @@ export function start({ S, put, together, remove, E, toast, periods, ready }) {
     [...w.mod, ...chosen].forEach(m => (by[m.x.p] ??= { x: m.x, l: [] }).l.push(...m.l));
     const ok = together(() => {
       for (const x of w.add) { back.push({ p: x.p, n: x.d }); say1.push(NAMES[x.p.split('/')[0]] + ' ' + named(x.p, x.d) + ': 새로 넣음'); if (!put(x.p, copyOf(x.d), true)) return false }
-      for (const p in by) { const m = by[p]; say1.push(NAMES[p.split('/')[0]] + ' ' + named(p) + ': ' + m.l.map(([q, a, b]) => where(q, p, m.x.d) + ' ' + say(a, q[0]) + ' → ' + say(b, q[0])).join(', ')); back.push({ p, l: m.l.map(([q, a, b]) => ({ k: q, a: a === undefined ? null : a, h: a !== undefined, b })) }); if (!put(p, nest(copyOf(m.l.map(([q, a, b]) => [q, null, b]))), false)) return false }
+      for (const p in by) { const m = by[p]; say1.push(NAMES[p.split('/')[0]] + ' ' + named(p) + ': ' + each(m.l).map(([q, a, b]) => where(q, p, m.x.d) + ' ' + say(a, q[0]) + ' → ' + say(b, q[0])).join(', ')); back.push({ p, l: m.l.map(([q, a, b]) => ({ k: q, a: a === undefined ? null : a, h: a !== undefined, b })) }); if (!put(p, nest(copyOf(m.l.map(([q, a, b]) => [q, null, b]))), false)) return false }
       return record(pack, 'in', say1.join('\n') || '바뀐 것 없음', JSON.stringify(back))
     });
     if (!ok) return toast('넣지 못했어요. 잠시 뒤에 다시 해 주세요.');
