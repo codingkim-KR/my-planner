@@ -3279,6 +3279,17 @@ function spanOn(t, s) { if (holidayBlocks(t, s)) return 0; if (t.days?.length &&
 function setsOn(s) { const l = tts().map(id => ({ id, t: S.timetables[id], n: spanOn(S.timetables[id], s) })).filter(x => x.n && filled(x.t)), base = l.filter(x => !x.t.add).sort((a, b) => a.n - b.n || (b.t.from || '').localeCompare(a.t.from || ''))[0]; return [...(base ? [base.id] : []), ...l.filter(x => x.t.add).map(x => x.id)] }
 const typeOf = s => S.daytypes[S.days[s]?.type];
 const dayIds = s => idsForDay(s, S.days[s] || {});
+/* 학교 안 가는 날이 닷새 넘게 이어지면 방학으로 본다. 사이의 주말과 공휴일은 이어 주기만 한다.
+   방학에는 학교 일정이 없다는 말을 따로 적지 않는다. 하루 이틀 쉬는 날에만 적는다. */
+function onBreak(s) {
+  if (!S.days[s]?.off) return false;
+  let n = 1;
+  for (const step of [-1, 1]) for (let d = plus(s, step); n < 5; d = plus(d, step)) {
+    if (S.days[d]?.off) n++;
+    else if (!(HOL[d] || dow(d) % 6 === 0)) break
+  }
+  return n >= 5
+}
 function idsForDay(s, choice) {
   if (choice.off) return [];
   const list = setsOn(s), t = S.timetables[choice.tt];
@@ -3802,7 +3813,7 @@ function scheduleItem(r,desktop=false) {
 function dayAgenda(s,range) {
   const list=range||descriptors(s), groups=clusters(list), un=list.filter(r=>r.a<0);
   if(range&&!list.length)return '<p class="em">이 시간대에는 일정이 없어요.</p>';
-  if(!list.length)return emptyArt('day',S.days[s]?.off?'학교 수업이 없는 날이에요.':'시간이 정해진 일정이 없어요.',`<button class="b" data-a="form" data-f="day" data-i="${s}">일정 넣기</button>`);
+  if(!list.length)return emptyArt('day',S.days[s]?.off&&!onBreak(s)?'학교 수업이 없는 날이에요.':'시간이 정해진 일정이 없어요.',`<button class="b" data-a="form" data-f="day" data-i="${s}">일정 넣기</button>`);
   let prev=-1,marked=s!==T||!!range&&!inWeekHours(hm(),hm()+1),html='';
   const marker=`<div class="timeMarker" role="note"><span>지금 ${hhmm(hm())}</span></div>`;
   groups.forEach(g=>{
@@ -5578,7 +5589,7 @@ function calEntryDay(s,list,range) {
   tasks.filter(t=>t.due===s).forEach(task);
   if(HOL[s])add('etc','공휴일',HOL[s]);
   if(ty)add('move','날짜 유형',ty.name);
-  if(day.off)add('class','시간표 변경','학교 일정 없음','휴업');
+  if(day.off){if(!onBreak(s))add('class','시간표 변경','학교 일정 없음','휴업')}
   else if(day.tt && S.timetables[day.tt]){
     const linked=dayIds(s).includes(day.tt);
     add('class',linked?'시간표 변경':'적용 제외',S.timetables[day.tt].name)
@@ -5623,7 +5634,7 @@ function calCell(row) {
   return '<button id="m'+s+'" class="'+cls+'" data-a="mday" data-d="'+s+'" aria-label="'+E(desc)+'" aria-pressed="'+(s===sel)+'" '+(s===T?'aria-current="date"':'')+'>'+
     '<span class="calNumber"><b>'+D(s).getDate()+'</b>'+(monthList?'<span>'+DN[dow(s)]+'</span>':'')+
     (more>0?'<span aria-hidden="true" class="calMore'+(more>99?' calMany':'')+'">+'+more+'</span>':'')+'</span>'+
-    (monthList?'<span class="calListing">'+(mark||'<span class="calRoutine">'+(dayIds(s).length?'기본 시간표':'일정 없음')+'</span>')+'</span>':mark)+'</button>'
+    (monthList?'<span class="calListing">'+(mark||'<span class="calRoutine">'+(dayIds(s).length?'기본 시간표':onBreak(s)?'':'일정 없음')+'</span>')+'</span>':mark)+'</button>'
 }
 function calDetail(row) {
   const {s,tags,b}=row;
