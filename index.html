@@ -2068,7 +2068,7 @@ const subHue = s => { const i = SUBS.indexOf(s); return i >= 0 ? [25, 255, 60, 3
 
 const COL = ['courses', 'sessions', 'tasks', 'goals', 'timetables', 'daytypes', 'days', 'exams', 'study', 'state'], S = {}, srv = {}, got = {}, Q = {};
 COL.forEach(c => { S[c] = {}; srv[c] = new Set });
-let cloud = null, inbox = null, db = null, dead = '', demo = false, T = now(), sel = T, view = 'today', cid = '', wide = 8, open_ = new Set, showDone = false, ttId = '', ttEdit = false, paintType = null, monthOf = T.slice(0, 7), flash = '';
+let cloud = null, inbox = null, db = null, dead = '', demo = false, T = now(), sel = T, view = 'today', cid = '', wide = 8, open_ = new Set, showDone = false, showLater = false, ttId = '', ttEdit = false, paintType = null, monthOf = T.slice(0, 7), flash = '';
 const obj = x => x && typeof x === 'object' && !Array.isArray(x);
 const merge = (a, b) => { const o = { ...a }; for (const k in b) o[k] = obj(b[k]) ? merge(obj(o[k]) ? o[k] : {}, b[k]) : b[k]; return o };
 const ready = () => db && !dead && COL.every(c => got[c]);
@@ -2148,9 +2148,12 @@ const stepPct = list => {
   return !list.length ? 0 : n === list.length ? 100 : Math.min(99, Math.round(100 * n / list.length))
 };
 const taskIt = id => { const x = S.tasks[id]; return x && { k: 't.' + id, path: 'tasks/' + id, cls: x.kind === 'school' ? 's' : '', left: x.subject || (x.kind === 'school' ? '학교' : ''), title: x.title || '', due: isD(x.due) ? x.due : '', on: isD(x.on) ? x.on : '', time: isT(x.time) ? x.time : '', steps: x.steps || [], p: clampPct(x.p), done: !!x.done, note: x.note, at: x.doneAt } };
+let shownLater = ''; const laterKey = () => hws().filter(i => i.later).map(i => i.k).join();
+/* 아직 하지 않은 수업의 숙제는 접어 둔다. 수업이 끝났거나, 들었거나, 따로 적은 마감이 7일 안이면 지금 할 숙제다. */
+const hwLater = x => !x.hwd && !x.seen && isD(x.date) && (x.date > T || x.date === T && isT(x.end) && hm() < mins(x.end)) && !(isD(x.hwdue) && x.hwdue <= plus(T, 7));
 const hwIt = x => { const h = (x.hw || []).filter(i => i.t); if (!h.length) return null; const c = S.courses[x.course], nn = seq(x.course).find(y => y.n === x.n + 1), own = isD(x.hwdue);
-  return { k: 'h.' + x.course + '.' + x.n, path: 'sessions/' + x.course + '-' + x.n, cls: 'c', left: c.short || c.name, title: h.length > 1 ? h[0].t + ' 외 ' + (h.length - 1) + '개' : h[0].t, sub: x.n + '회 숙제', due: own ? x.hwdue : nn?.date || '', next: !own && !!nn?.date, steps: h.length > 1 ? h : [], p: clampPct(x.hwp), done: !!x.hwd, hw: 1, c: x.course, n: x.n } };
-const hws = () => courses().flatMap(c => seq(c).map(hwIt).filter(Boolean)), tks = () => Object.keys(S.tasks).map(taskIt), it = k => { const [a, b, c] = k.split('.'); return a === 't' ? taskIt(b) : hwIt(sess(b, c)) };
+  return { later: hwLater(x), k: 'h.' + x.course + '.' + x.n, path: 'sessions/' + x.course + '-' + x.n, cls: 'c', left: c.short || c.name, title: h.length > 1 ? h[0].t + ' 외 ' + (h.length - 1) + '개' : h[0].t, sub: x.n + '회 숙제', due: own ? x.hwdue : nn?.date || '', next: !own && !!nn?.date, steps: h.length > 1 ? h : [], p: clampPct(x.hwp), done: !!x.hwd, hw: 1, c: x.course, n: x.n } };
+const hws = () => courses().flatMap(c => seq(c).map(hwIt).filter(Boolean)), hwsNow = () => hws().filter(i => !i.later), tks = () => Object.keys(S.tasks).map(taskIt), it = k => { const [a, b, c] = k.split('.'); return a === 't' ? taskIt(b) : hwIt(sess(b, c)) };
 const pct = i => i.done ? 100 : i.steps.length ? stepPct(i.steps) : i.p, byDue = (a, b) => (a.due || '9').localeCompare(b.due || '9') || a.title.localeCompare(b.title);
 function saveP(i, v, steps) { const f = v >= 100; if (i.hw) return put(i.path, { course: i.c, n: i.n, hwp: v, hwd: f, ...(steps ? { hw: steps } : {}) }); put(i.path, { p: v, done: f, doneAt: f ? T : '', ...(steps ? { steps } : {}) }) }
 
@@ -3005,7 +3008,7 @@ function taskBanner(){
   const list=exams();
   if(activeTrack==='csat')return mockPanel(list);
   if(activeTrack==='naesin')return schoolPanel(list);
-  const all=[...tks(),...hws()].filter(i=>activeTrack==='all'||taskTrackOf(i)===activeTrack);
+  const all=[...tks(),...hwsNow()].filter(i=>activeTrack==='all'||taskTrackOf(i)===activeTrack);
   const todo=all.filter(i=>!i.done);
   const due=todo.filter(i=>i.due===T).length;
   const total=all.length, done=total-todo.length;
@@ -3015,7 +3018,7 @@ function taskBanner(){
 }
 function trackSwitch(){
   const left={all:0};
-  for(const i of [...tks(),...hws()])if(!i.done){const k=taskTrackOf(i);left[k]=(left[k]||0)+1;left.all++}
+  for(const i of [...tks(),...hwsNow()])if(!i.done){const k=taskTrackOf(i);left[k]=(left[k]||0)+1;left.all++}
   return '<div class="trackSwitch" role="group" aria-label="과제 대비 구분">'+taskTracks.map(([key,label])=>
     '<button id="track-'+key+'" data-a="taskTrack" data-k="'+key+'" data-kind="'+taskTone(key)+'" aria-pressed="'+(key===activeTrack)+'" aria-controls="trackContent">'+label+(left[key]?'<small class="num">'+left[key]+'</small>':'')+'</button>').join('')+'</div>'
 }
@@ -3027,6 +3030,7 @@ function switchTrack(next){
   taskLimit=taskPage;
   taskKind='all';
   showDone=!!taskQuery.trim();
+  showLater=false;
   draw();
   $('#track-'+next)?.focus({preventScroll:true});
   const panel=$('#trackContent .priorityHero');
@@ -3108,9 +3112,12 @@ function taskResults() {
     return words.every(word => text.includes(word));
   });
   const matches = (i, k) => k === 'all' || (i.cls || 'todo') === k;
-  const counts = taskKinds.map(([k]) => list.filter(i => matches(i, k)).length);
+  /* 찾을 때는 접어 둔 숙제도 함께 찾는다. */
+  const folded = i => i.later && !words.length;
+  const counts = taskKinds.map(([k]) => list.filter(i => matches(i, k) && !folded(i)).length);
   const found = list.filter(i => matches(i, taskKind));
-  const todo = found.filter(i => !i.done).sort(byDue);
+  const todo = found.filter(i => !i.done && !folded(i)).sort(byDue);
+  const later = found.filter(folded).sort(byDue);
   const done = found.filter(i => i.done).sort((a, b) => (b.at || '').localeCompare(a.at || ''));
   const sunday = plus(mon(T), 6);
   const groups = [
@@ -3130,6 +3137,12 @@ function taskResults() {
       : emptyArt('tasks',activeTrack==='all'?'아직 과제가 없어요.':RULES.TRACKS[activeTrack]+'에 등록한 과제가 없어요.',
         '<button class="b p" data-a="add">과제 추가</button>');
   }
+  if (later.length) {
+    if (!todo.length) body = none('지금 할 과제는 모두 끝냈어요.');
+    const toggle = `<button id="laterToggle" data-a="laterHw" aria-expanded="${showLater}" aria-controls="taskLater">${showLater ? '접기' : '펼치기'}</button>`;
+    body += `<section>${sec('다음 수업부터 할 숙제' + `<small class="num">${later.length}</small>`, toggle)}
+      <div id="taskLater" ${showLater ? '' : 'hidden'}>${showLater ? later.map(i => row(i)).join('') : ''}</div></section>`;
+  }
   if (done.length) {
     const more = done.length - taskLimit;
     const toggle = `<button id="taskToggle" data-a="dn" aria-expanded="${showDone}" aria-controls="taskDone">${showDone ? '접기' : '펼치기'}</button>`;
@@ -3140,6 +3153,7 @@ function taskResults() {
   return { counts, body, summary: `미완료 ${todo.length}개, 완료 ${done.length}개` };
 }
 function tasksView() {
+  shownLater = laterKey();
   const { counts, body, summary } = taskResults();
   return `${trackSwitch()}<div id="trackContent" data-track="${activeTrack}">${taskBanner()}<div class="task-tools" role="search" aria-label="과제 찾기">
     <div class="task-search">
@@ -3160,6 +3174,7 @@ function filterTasks(kind, text) {
   taskQuery = text;
   taskLimit = taskPage;
   showDone = !!text.trim();
+  showLater = false;
   const { counts, body, summary } = taskResults();
   $('#taskReset').hidden = !text && kind === 'all';
   taskKinds.forEach(([k], j) => {
@@ -3181,7 +3196,7 @@ $('#view').addEventListener('keydown', e => {
 
 const V = {
   today() { const all = [...tks().filter(i => !(i.time && (i.on || i.due) === sel)), ...hws()], td = sel === T, ty = typeOf(sel), d = D(sel), left = diff(target().date, sel);
-    const mine = all.filter(i => i.on === sel || (td && !i.done && i.on && i.on < T) || i.due === sel || (i.done && i.at === sel) || (td && !i.done && i.due && i.due < T)).sort((a, b) => a.done - b.done || byDue(a, b)), ks = new Set(mine.map(i => i.k)), soon = td ? all.filter(i => !i.done && !ks.has(i.k) && i.due > T && i.due <= plus(T, 7)).sort(byDue) : [], old = td ? mine.filter(i => !i.done && !i.hw && i.on && i.on < T) : [], nd = mine.filter(i => i.done).length;
+    const mine = all.filter(i => i.on === sel || (td && !i.done && i.on && i.on < T) || i.due === sel || (i.done && i.at === sel) || (td && !i.done && i.due && i.due < T)).sort((a, b) => a.done - b.done || byDue(a, b)), ks = new Set(mine.map(i => i.k)), soon = td ? all.filter(i => !i.done && !ks.has(i.k) && !i.later && i.due > T && i.due <= plus(T, 7)).sort(byDue) : [], old = td ? mine.filter(i => !i.done && !i.hw && i.on && i.on < T) : [], nd = mine.filter(i => i.done).length;
     const sub = [left > 0 ? `${target().title}까지 ${left >= 14 ? Math.floor(left / 7) + '주' + (left % 7 ? ' ' + left % 7 + '일' : '') : left + '일'}` : left === 0 ? target().title + ' 날이에요' : '', HOL[sel], termOf(sel), near(sel)].filter(Boolean);
     return `${dailyHead(d,sub)}<div id="tick" role="group" aria-label="이번 주 날짜 선택" style="margin:0 -16px"><div class="wk">${ticker(mon(sel))}</div></div>
       ${ty || S.days[sel]?.note ? `<button class="tm" data-a="form" data-f="day" data-i="${sel}" style="margin:4px 0 0;min-height:48px;padding-left:16px;${ty ? `background:${tint(ty.color, 1)}` : ''}"><b>${ty ? E(ty.name) : ''}${S.days[sel]?.note ? `<small style="color:inherit">${E(S.days[sel].note)}</small>` : ''}</b><span style="padding-right:12px;font-weight:650;font-size:15px">고치기</span></button>` : ''}
@@ -3229,7 +3244,7 @@ function sjCover(c) {
 function sjCourse(id) {
   const c = S.courses[id], q = seq(id), seen = q.filter(x => x.seen).length;
   const late = q.filter(x => !x.seen && x.date && x.date < T).length;
-  const pending = q.map(hwIt).filter(h => h && !h.done).length;
+  const pending = q.map(hwIt).filter(h => h && !h.done && !h.later).length;
   const next = q.filter(x => !x.seen && isD(x.date) && x.date >= T)
     .sort((a,b) => a.date.localeCompare(b.date) || String(a.start || '').localeCompare(String(b.start || '')))[0];
   const total = Math.max(0, +c.total || 0), kind = kindFor({ x: { course: id } });
@@ -3259,6 +3274,7 @@ function sjBook({id, c, total, seen, late, pending, next, kind}, detail = false)
     ${reminder.length ? `<span class="sjReminders">${reminder.map(t => `<span>${t}</span>`).join('')}</span>` : ''}`
 }
 function sjLibrary() {
+  shownLater = laterKey();
   if (cid && S.courses[cid]) return one();
   const list = courses().map(sjCourse);
   const seen = list.reduce((m,x) => m + x.seen, 0), pending = list.reduce((m,x) => m + x.pending, 0);
@@ -4578,7 +4594,7 @@ const A = {
     toast(`${t.sub} ${dur(Math.min(960, m))} 기록했어요.${m > 960 ? ' 한 번에 16시간까지만 기록해요.' : parts.length === 2 ? ' 자정을 기준으로 나누었어요.' : ''}`)
   },
   inc(d) { const g = S.goals[d.i]; note(d.i, Math.round(((+g.now || 0) + +d.n) * 100) / 100, '', T); toast('기록했어요.', '되돌리기', () => put('goals/' + d.i, { now: g.now || 0, done: !!g.done, log: g.log || [] })) },
-  dn() { showDone = !showDone; draw('data') }, more() { wide += 12; draw() }, retry() { Object.keys(Q).forEach(flush) },
+  dn() { showDone = !showDone; draw('data') }, laterHw() { showLater = !showLater; draw('data') }, more() { wide += 12; draw() }, retry() { Object.keys(Q).forEach(flush) },
   reflow() {
     const c = S.courses[cid], queue = seq(cid);
     const days = (c?.days || []).map(Number), per = Math.max(1, +c?.per || 1);
@@ -4701,7 +4717,7 @@ let lastMin = -1; function tick() { updateFocus(); const r = $('#run'); if (r) r
       sel = n; step_ = 1
     }
     if (studyPage === n) studyPage = '';
-    T = n; lastMin = m; draw() } else if (m !== lastMin) { lastMin = m; if (ready() && !dlg.open && !g_ && !ttEdit && (!$('#view').contains(document.activeElement) || document.activeElement?.matches?.('button')) && (view === 'today' || view === 'study' || view==='week')) draw(); else if (view === 'today') Post.show(sel) } }
+    T = n; lastMin = m; draw() } else if (m !== lastMin) { lastMin = m; const turn = (view === 'tasks' || view === 'lectures') && laterKey() !== shownLater; if (ready() && !dlg.open && !g_ && !ttEdit && (!$('#view').contains(document.activeElement) || document.activeElement?.matches?.('button')) && (view === 'today' || view === 'study' || view==='week' || turn)) draw(); else if (view === 'today') Post.show(sel) } }
 setInterval(tick, 1000); document.addEventListener('visibilitychange', () => { if (!document.hidden) { tick(); Post.run() } });
 let rz, rw = innerWidth; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (innerWidth !== rw || view === 'today') { rw = innerWidth; miniKey = ''; draw() } }, 180) });
 matchMedia('(prefers-reduced-motion:reduce)').addEventListener?.('change', () => { Post.key = ''; draw() });
