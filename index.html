@@ -1525,6 +1525,7 @@ body[data-v=week] #right{max-width:1510px}
 <dialog id="dlg" role="dialog" aria-modal="true" aria-labelledby="sheet-title"></dialog>
 <div id="toast" role="status" aria-atomic="true" hidden></div>
 <script src="rules.js"></script>
+<script src="tips.js"></script>
 <script>
 {
 /* =====================================================================
@@ -2092,14 +2093,17 @@ function stat() { const el = $('#state'), bad = Object.values(Q).filter(j => j.e
   else if (!ready()) t = slow ? '저장된 내용을 아직 못 불러왔어요. 연결을 확인해 주세요.' : '불러오는 중이에요.';
   $('#move').hidden = !(cloud && ready() && !COL.some(c => Object.keys(S[c]).length));
   el.hidden = !t; el.className = dead || bad.length || slow ? 'bad' : ''; el.innerHTML = '<span>' + E(t) + '</span>' + b }
+/* 추천과 빈 시간(tips.js). 같은 묶음 안에서 잇달아 넣어도 방금 넣은 것을 알도록 매번 새로 센다. */
+const tips = TIPS.make({ S, put, together, item: k => it(k), live: () => !demo, now: () => ({ date: now(), min: hm() }), changed: () => { if (ready()) draw('data') },
+  slots: s => { planMemo = {}; return descriptors(s).filter(r => r.a >= 0 && !r.b.k).map(r => ({ start: r.b.start, end: isT(r.b.end) ? r.b.end : '', a: r.a, z: r.z, k: r.k, p: r.p })) } });
 async function boot() { const t = setTimeout(() => { if (!ready()) { slow = true; stat() } }, 10000);
   if (window.claude?.use) { try { db = await window.claude.use('db') } catch { db = null } }
-  else if (DEMO) { db = demoDb(); demo = true; $('#demo').hidden = false; $('#demo a').hidden = location.protocol === 'file:' }
+  else if (DEMO) { db = demoDb(); demo = true; tips.feed(demoTips()); $('#demo').hidden = false; $('#demo a').hidden = location.protocol === 'file:' }
   else {
     try { const m = await import('./cloud.js'); cloud = await m.connect({ onWait: stat, onFail: lost }); if (!cloud) { clearTimeout(t); gate(m.login); return } db = cloud.db }
     catch { clearTimeout(t); dead = '저장소에 연결하지 못했어요. 인터넷을 확인하고 페이지를 다시 열어 주세요.'; stat(); draw(); return } }
   if (!db) { clearTimeout(t); dead = '이 화면에서는 저장소에 연결할 수 없어요. Claude에 로그인한 상태로 다시 열어 주세요.'; stat(); draw(); return }
-  if (cloud) import('./updates.js').then(m => inbox = m.start({ S, put, together, remove, E, toast, ready, periods: s => S.timetables[dayIds(s)[0]]?.periods || [] }), () => {});
+  if (cloud) import('./updates.js').then(m => inbox = m.start({ tips: tips.feed, S, put, together, remove, E, toast, ready, periods: s => S.timetables[dayIds(s)[0]]?.periods || [] }), () => {});
   COL.forEach(c => db.collection(c).onSnapshot(s => { const n = {}; s.docs.forEach(d => n[d.id] = d.data());
     for (const p in Q) { const [k, id] = p.split('/'); if (k === c) { if (S[c][id]) n[id] = S[c][id]; else delete n[id] } }
     S[c] = n; srv[c] = new Set(s.docs.map(d => d.id)); const first = !ready(); if (!s.metadata.fromCache) got[c] = true; if (ready()) { clearTimeout(t); slow = false } stat(); if (!first || ready()) draw(first ? 'in' : '') },
@@ -2195,6 +2199,8 @@ function plan(s) {
   const add = (list, label) => (list || []).filter(y => y.t).forEach(y => l.push({ label, start: y.s || '', end: y.e || '', sub: y.t, place: '', extra: 1 }));
   if (ty) add(ty.blocks, ty.name);
   add(d.blocks, '');
+  /* 시간표에 칸이 없는 시간에 넣은 계획(끝 시각 e가 있는 것)은 그 시간에 제 칸을 만들어 보여 준다. */
+  for (const [at, x] of Object.entries(d.plans || {})) if (isT(at) && isT(x?.e) && x.e > at && String(x.t || '').trim().replace(/^-$/, '') && !l.some(y => y.start === at)) l.push({ label: '', start: at, end: x.e, sub: '내 계획', place: '', extra: 1, own: 1 });
   return planMemo[s] = l.sort((x, y) => (x.start || '99').localeCompare(y.start || '99'))
 }
 
@@ -3122,8 +3128,9 @@ function taskResults() {
   const sunday = plus(mon(T), 6);
   const groups = [
     ['지난 마감', i => i.due && i.due < T],
-    ['이번 주', i => i.due >= T && i.due <= sunday],
-    ['다음 주부터', i => i.due > sunday],
+    /* 매주 오는 숙제는 지금 할 것만 나오므로 마감이 다음 주말이어도 이번 주에 둔다. */
+    ['이번 주', i => i.due >= T && (i.due <= sunday || i.hw && !words.length)],
+    ['다음 주부터', i => i.due > sunday && !(i.hw && !words.length)],
     ['마감 없음', i => !i.due]
   ];
   let body = groups.map(([title, test]) => {
@@ -4725,10 +4732,16 @@ matchMedia('(prefers-reduced-motion:reduce)').addEventListener?.('change', () =>
    8. 예시 데이터: claude.ai 밖에서 이 파일만 열었을 때 쓴다. 모두 지어낸 내용이다.
       저장소와 같은 모양의 가짜 저장소라서 화면 코드는 하나로 돈다. 새로고침하면 처음으로 돌아간다.
    ===================================================================== */
+/* 예시 추천: 바로 넣을 수 있는 것, 자리가 이미 찬 것, 시각이 없는 것, 이미 끝낸 것(보이지 않는다), 내일 것 */
+function demoTips() { const w = dow(T); return [{ id: 'demo', tips: [
+  ...(w ? [{ date: T, start: '21:00', end: '22:10', t: `예시 하루 지문 2주차 Day${w}`, ref: `h.ex4.2#${w - 1}`, note: '오늘 몫이에요' }] : []),
+  { date: T, start: '22:20', end: '23:00', t: '예시 오답 정리', ref: 't.c', note: '내일 수업 전에 끝내면 좋아요' },
+  { date: T, start: '19:40', end: '20:50', t: '예시 연계 교재 3단원', ref: 't.h' }, { date: T, t: '예시 복습 문제', ref: 'h.ex2.3', m: 40, note: '40분이면 돼요' },
+  { date: T, start: '17:40', end: '18:30', t: '예시 준비물 챙기기', ref: 't.d' }, { date: plus(T, 1), start: '21:00', end: '22:10', t: '예시 내신 프린트 정리', ref: 't.g' }] }] }
 function demoDb() { const m = mon(T), n = hm(), per = (a, s, len, gap) => a.map((l, i) => { const x = mins(s) + i * (len + gap); return { l, s: hhmm(x), e: hhmm(x + len) } }), week = (...r) => Object.fromEntries(r.flatMap((l, p) => l.split(' ').map((v, d) => [`${d + 1}-${p}`, v]))), P = '기상 06:40 07:20|조식 07:20 08:00|준비 08:00 08:30|1교시 08:30 09:20|2교시 09:30 10:20|3교시 10:30 11:20|4교시 11:30 12:20|점심 12:20 13:30|5교시 13:30 14:20|6교시 14:30 15:20|7교시 15:30 16:20|청소 16:20 16:40|8교시 16:40 17:30|9교시 17:40 18:30|저녁 18:30 19:20|예비 야자 19:20 19:40|야자1 19:40 20:50|야자2 21:00 22:10|야자3 22:20 23:00'.split('|').map(x => { const [, l, s, e] = x.match(/^(.+) (\S+) (\S+)$/); return { l, s, e } }), same = v => Array(5).fill(v).join(' ');
   const st = (d, ...l) => ({ list: l.map(([sub, s, x]) => ({ sub, s, m: x })) });
-  const data = { courses: { ex1: { name: '예시 국어 강의', short: '예시 국어', teacher: '예시 선생님', mode: 'live', total: 12, days: [0, 3], start: '19:00', end: '21:00', from: plus(m, -11), per: 1, note: '', order: 1 }, ex2: { name: '예시 수학 강의', short: '예시 수학', teacher: '예시 선생님', mode: 'video', total: 20, days: [2, 4, 6], start: '16:40', end: '18:10', from: plus(m, -13), per: 1, note: '', order: 2 }, ex3: { name: '예시 통합과학 학원', short: '예시 과학', teacher: '예시 선생님', mode: '', total: 0, days: [6], start: '13:30', end: '17:00', from: plus(m, -9), per: 1, note: '', order: 3 } },
-    sessions: { 'ex1-1': { course: 'ex1', n: 1, topic: '예시 단원 1', seen: true }, 'ex1-2': { course: 'ex1', n: 2, topic: '예시 단원 2', seen: true, hw: [{ t: '예시 문제 10개', d: true }, { t: '예시 지문 2개 읽기', d: false }], hwp: 50, hwd: false }, 'ex2-1': { course: 'ex2', n: 1, topic: '예시 단원 A', seen: true }, 'ex2-2': { course: 'ex2', n: 2, topic: '예시 단원 B', seen: true }, 'ex2-3': { course: 'ex2', n: 3, topic: '예시 단원 C', seen: true, hw: [{ t: '예시 복습 문제', d: false }], hwp: 0, hwd: false } },
+  const data = { courses: { ex1: { name: '예시 국어 강의', short: '예시 국어', teacher: '예시 선생님', mode: 'live', total: 12, days: [0, 3], start: '19:00', end: '21:00', from: plus(m, -11), per: 1, note: '', order: 1 }, ex2: { name: '예시 수학 강의', short: '예시 수학', teacher: '예시 선생님', mode: 'video', total: 20, days: [2, 4, 6], start: '16:40', end: '18:10', from: plus(m, -13), per: 1, note: '', order: 2 }, ex3: { name: '예시 통합과학 학원', short: '예시 과학', teacher: '예시 선생님', mode: '', total: 0, days: [6], start: '13:30', end: '17:00', from: plus(m, -9), per: 1, note: '', order: 3 }, ex4: { name: '예시 국어 일요 수업', short: '예시 주간', teacher: '예시 선생님', mode: '', total: 0, days: [0], start: '09:00', end: '12:30', from: plus(m, -8), per: 1, note: '', order: 4 } },
+    sessions: { 'ex1-1': { course: 'ex1', n: 1, topic: '예시 단원 1', seen: true }, 'ex1-2': { course: 'ex1', n: 2, topic: '예시 단원 2', seen: true, hw: [{ t: '예시 문제 10개', d: true }, { t: '예시 지문 2개 읽기', d: false }], hwp: 50, hwd: false }, 'ex2-1': { course: 'ex2', n: 1, topic: '예시 단원 A', seen: true }, 'ex2-2': { course: 'ex2', n: 2, topic: '예시 단원 B', seen: true }, 'ex2-3': { course: 'ex2', n: 3, topic: '예시 단원 C', seen: true, hw: [{ t: '예시 복습 문제', d: false }], hwp: 0, hwd: false }, ...Object.fromEntries([1, 2, 3, 4, 5, 6].map(w => ['ex4-' + w, { course: 'ex4', n: w, seen: w < 3, hw: [1, 2, 3, 4, 5, 6].map(i => ({ t: `예시 하루 지문 ${w}주차 Day${i}`, d: w === 1 ? i !== 5 : w === 2 && i === 1 })), hwp: w === 1 ? 83 : w === 2 ? 17 : 0, hwd: false }])) },
     tasks: { a: { title: '예시 단어 50개 외우기', kind: 'todo', track: 'csat', subject: '영어', on: T, due: '', time: '', p: 0, done: false, steps: [], note: '' }, b: { title: '예시 보고서 제출', kind: 'school', subject: '예시 과목', on: '', due: plus(T, 2), time: '', p: 50, done: false, steps: [], note: '예시 메모예요.' }, c: { title: '예시 오답 정리', kind: 'todo', track: 'csat', subject: '수학', on: T, due: '', time: '', p: 0, done: false, steps: [{ t: '틀린 문제 모으기', d: true }, { t: '다시 풀기', d: false }, { t: '이유 적기', d: false }], note: '' }, d: { title: '예시 준비물 챙기기', kind: 'todo', subject: '', on: T, due: '', time: '', p: 100, done: true, doneAt: T, steps: [], note: '' }, e: { title: '예시 상담 신청', kind: 'todo', subject: '', on: plus(T, -1), due: '', time: '', p: 0, done: false, steps: [], note: '' }, f: { title: '예시 발표 자료', kind: 'school', subject: '예시 과목', on: '', due: plus(T, 9), time: '', p: 25, done: false, steps: [], note: '' }, g: { title: '예시 내신 프린트 정리', kind: 'todo', track: 'naesin', subject: '사회', on: '', due: plus(T, 5), time: '', p: 0, done: false, steps: [], note: '' }, h: { title: '예시 연계 교재 3단원', kind: 'todo', track: 'csat', subject: '국어', on: plus(T, 1), due: plus(T, 6), time: '', p: 40, done: false, steps: [], note: '' } },
     goals: { a: { title: '예시 문제집 300문제', target: 300, unit: '문제', step: 10, now: 120, due: plus(T, 40), note: '', done: false, log: [{ d: plus(T, -2), v: 100, m: '' }, { d: plus(T, -1), v: 120, m: '예시 기록' }] } },
     timetables: { base: { name: '예시 학교 평일', from: '', to: '', more: [], days: [1, 2, 3, 4, 5], add: false, place: '', color: 0, order: 0, periods: P, plans: { '1-16': '예시 수학 기출 2회', '3-17': '예시 영어 지문 6개' }, cells: week(same('기상·세면'), same('식사'), same('이동·준비'), '국어 수학 영어 과학 사회', '수학 영어 과학 국어 체육', '영어 과학 사회 수학 국어', '체육 국어 수학 영어 과학', same('식사'), '과학 사회 국어 자습 수학', '사회 체육 자습 과학 영어', '수학 국어 영어 사회 과학', same('청소'), '방과후국어 자습 방과후수학 자습 방과후영어', same('자습'), same('식사'), same('예비\u00a0야자'), same('야자'), same('야자'), '야자 야자 야자 야자 희망\u00a0자습') }, wknd: { name: '예시 주말 자습', from: '', to: '', more: [], days: [6, 0], add: false, place: '', color: 3, order: 1, periods: per(['자습1', '자습2'], '09:00', 80, 20).concat({ l: '점심', s: '12:10', e: '13:20' }, per(['자습3', '자습4', '자습5'], '13:30', 80, 20)), cells: Object.fromEntries([6, 0].flatMap(d => ['자습', '자습', '식사', '자습', '자습', '자습'].map((v, i) => [d + '-' + i, v]))) }, vac: { name: '예시 방학 방과후', from: plus(m, 21), to: plus(m, 45), more: [], days: [1, 2, 3, 4, 5], add: false, place: '', color: 2, order: 2, periods: per(['1블록', '2블록', '3블록'], '09:00', 90, 15), cells: week('국어 수학 영어 과학 수학', '수학 영어 국어 수학 과학', '자습 자습 자습 자습 자습') } },

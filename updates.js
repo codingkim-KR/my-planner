@@ -45,6 +45,7 @@ const OPEN = ['courses', 'sessions', 'tasks', 'goals', 'timetables', 'daytypes',
 export const PACK_ID = /^[a-z0-9][a-z0-9-]{3,39}$/;
 export function readPack(text, id) {
   const j = JSON.parse(text), fine = v => v === null || ['string', 'boolean'].includes(typeof v) || (typeof v === 'number' && Number.isFinite(v)) || (Array.isArray(v) ? v.every(x => !Array.isArray(x) && fine(x)) : isMap(v) && Object.entries(v).every(([k, x]) => k && !/^__/.test(k) && fine(x)));
+  if (j?.planner === 1 && j.id === id && j.tips !== undefined) { if (j.docs !== undefined || typeof j.title !== 'string' || !globalThis.TIPS?.valid(j.tips)) throw Error('bad tips'); return { id, title: j.title, tips: j.tips } } /* 추천 묶음은 기록을 바꾸는 docs를 함께 담을 수 없다 */
   if (j?.planner !== 1 || j.id !== id || typeof j.title !== 'string' || !Array.isArray(j.docs) || !j.docs.length || j.docs.length > 500) throw Error('bad pack');
   const seen = new Set;
   for (const x of j.docs) { const [c, d, z] = String(x?.p).split('/');
@@ -62,7 +63,7 @@ export function compare(d, cur, w, path = [], out = { go: [], clash: [] }) {
   return out
 }
 
-export function start({ S, put, together, remove, E, toast, periods, ready }) {
+export function start({ tips, S, put, together, remove, E, toast, periods, ready }) {
   const NAMES = { courses: '강좌', sessions: '인강', tasks: '과제', goals: '목표', timetables: '시간표', daytypes: '날짜 유형', days: '날짜', exams: '시험', study: '공부 기록' };
   const FIELD = { title: '제목', name: '이름', short: '짧은 이름', teacher: '선생님', mode: '방식', total: '총 회차', days: '요일', start: '시작', end: '끝', from: '시작하는 날', to: '끝나는 날', per: '하루 회차', note: '메모', order: '순서', course: '강좌', n: '회차', topic: '내용', date: '날짜', shift: '날짜 고정', seen: '들음', hw: '숙제', hwp: '숙제 진행', hwd: '숙제 완료', hwdue: '숙제 마감', kind: '종류', subject: '과목', due: '마감', on: '하는 날', time: '시각', p: '진행', done: '완료', doneAt: '끝낸 날', steps: '단계', target: '목표', unit: '단위', step: '한 번에', now: '지금까지', log: '기록', more: '다른 기간', add: '함께 보기', hol: '공휴일에도 보기', place: '장소', color: '색', periods: '교시', cells: '칸', cut: '빼는 시각', blocks: '일정', type: '날짜 유형', tt: '시간표', off: '학교 수업 없음', month: '월', main: '목표 시험', scores: '성적', list: '공부한 시간', plans: '할 일', track: '구분', part: '시험 구분' };
   const DAY = '일월화수목금토', WORD = { mid: '중간고사', final: '기말고사', naesin: '내신 대비', etc: '그 밖', school: '학교', todo: '할 일', csat: '수능', mock: '모의고사', live: '라이브', video: '녹화', keep: '그대로', replace: '모두 바꾸기' };
@@ -88,9 +89,10 @@ export function start({ S, put, together, remove, E, toast, periods, ready }) {
 
   const box = document.createElement('dialog'); box.id = 'upDlg'; box.setAttribute('aria-labelledby', 'upTitle'); document.body.append(box);
   box.addEventListener('click', e => { if (e.target === box) box.close() });
+  const today = () => { const d = new Date; return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') };
   let waiting = [], broken = 0, foreign = 0, checking = null, lastCheck = 0, snooze = false, offline = false;
   const keys = () => S.state.inbox?.key && S.state.inbox?.pub ? S.state.inbox : null, log = () => S.state.updates?.log || {};
-  const pending = () => waiting.filter(x => !log()[x.id]);
+  const pending = () => waiting.filter(x => x.docs && !log()[x.id]);
 
   function sheet(title, html) {
     box.innerHTML = '<div class="upBox"><div class="upHead"><h2 id="upTitle" tabindex="-1">' + title + '</h2><button type="button" class="upLow" data-u="close">닫기</button></div>' + html + '</div>';
@@ -108,11 +110,12 @@ export function start({ S, put, together, remove, E, toast, periods, ready }) {
         const raw = await grab('index.json'), out = []; offline = false; let bad = 0, other = 0;
         let l = []; if (raw !== null) { try { l = JSON.parse(raw).packs; if (!Array.isArray(l)) throw 0 } catch { l = []; bad++ } }
         for (const x of l.slice(-60)) { const id = x?.id; if (typeof id !== 'string' || !PACK_ID.test(id)) { bad++; continue }
+          if (x.tips !== undefined && !(x.tips >= today())) continue; /* 지난 날의 추천은 받지 않는다 */
           const was = log()[id]; if (was && was.st !== 'no') continue;
           const old = waiting.find(y => y.id === id); if (old) { out.push(old); continue }
           let t; try { t = await grab(id + '.json') } catch (e) { if (e.message === 'big') { bad++; continue } throw e }
           try { const b = JSON.parse(t); if (b.kid !== keys().kid) { other++; continue } out.push(readPack(await unlock(b, keys(), id), id)) } catch { bad++ } }
-        waiting = out; broken = bad; foreign = other; lastCheck = Date.now()
+        waiting = out; broken = bad; foreign = other; lastCheck = Date.now(); tips?.(out.filter(x => x.tips))
       } catch { offline = true } finally { checking = null }
       notice(); if (box.open && box.querySelector('[data-home]')) home()
     })()
@@ -142,7 +145,7 @@ export function start({ S, put, together, remove, E, toast, periods, ready }) {
     sheet('채팅에서 받기', '<div data-home></div>' + (l.length ? '<h3>새로 온 것</h3>' + l.map(x => `<button type="button" class="upRow" data-u="open" data-i="${E(x.id)}"><b>${E(x.title)}</b><span>${x.docs.length}개 항목 살펴보기</span></button>`).join('') : '<p class="upSoft">' + (offline ? '지금은 새 내용을 확인할 수 없어요. 인터넷 연결을 확인해 주세요.' : '새로 온 내용이 없어요.') + '</p>') +
       (broken ? '<p class="upTip">열 수 없는 내용이 ' + broken + '개 있어서 넣지 않았어요. 채팅에 알려 주면 다시 보낼 수 있어요.</p>' : '') + (foreign ? '<p class="upTip">다른 열쇠로 잠긴 내용이 ' + foreign + '개 있어요. 아래 글을 채팅에 다시 보내 주세요.</p>' : '') +
       '<button type="button" class="upGo second" data-u="again">지금 확인하기</button>' +
-      (h.length ? '<h3>받은 내역</h3>' + h.map(([id, x]) => `<details class="upLog"><summary><b>${E(x.title)}</b><span>${when(x.at)} · ${ST[x.st] || ''}</span></summary>${x.text ? '<pre>' + E(x.text) + '</pre>' : ''}${x.st === 'in' && x.undo ? `<button type="button" class="upLow" data-u="undo" data-i="${E(id)}">되돌리기</button>` : ''}${x.st === 'no' && waiting.some(y => y.id === id) ? `<button type="button" class="upLow" data-u="open" data-i="${E(id)}">다시 보기</button>` : ''}</details>`).join('') : '') +
+      (h.length ? '<h3>받은 내역</h3>' + h.map(([id, x]) => `<details class="upLog"><summary><b>${E(x.title)}</b><span>${when(x.at)} · ${ST[x.st] || ''}</span></summary>${x.text ? '<pre>' + E(x.text) + '</pre>' : ''}${x.st === 'in' && x.undo ? `<button type="button" class="upLow" data-u="undo" data-i="${E(id)}">되돌리기</button>` : ''}${x.st === 'no' && waiting.some(y => y.id === id && y.docs) ? `<button type="button" class="upLow" data-u="open" data-i="${E(id)}">다시 보기</button>` : ''}</details>`).join('') : '') +
       `<h3>채팅에 보내는 글</h3><p class="upSoft">한 번만 채팅에 붙여 넣으면 돼요. 이 글로는 잠그기만 할 수 있고 내 기록을 열 수는 없어요.</p><code class="upKey">${E(shareText(k))}</code><button type="button" class="upGo second" data-u="key">복사하기</button>`)
   }
   async function turnOn(b) {
@@ -213,6 +216,8 @@ export function start({ S, put, together, remove, E, toast, periods, ready }) {
     sheet('되돌렸어요', `<p class="upSoft">${n}개를 넣기 전으로 돌렸어요.${kept ? ' 넣은 뒤에 직접 고친 ' + kept + '곳은 그대로 두었어요.' : ''}</p><button type="button" class="upGo" data-u="home">받은 내역 보기</button>`)
   }
 
+  /* 화면을 보고 있는 동안에는 1분 반마다 새로 온 것이 있는지 본다 */
+  setInterval(() => { if (!document.hidden && navigator.onLine) check() }, 9e4);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) check() }); addEventListener('online', () => check(true));
   const t = setInterval(() => { if (ready()) { clearInterval(t); check(true) } }, 400);
   return { home, notice }

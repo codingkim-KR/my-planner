@@ -1,6 +1,7 @@
 /* 시간표 칸과 과제를 읽는 규칙. 화면은 여기서 나온 값으로만 종류, 차시, 할 일을 구분한다.
    색이나 순서로 짐작하지 않는다. 저장하지 않고 계산만 한다. 아래 칸은 모두 없어도 된다.
      days/<날짜>.plans        {'<시작 HH:MM>': {t:할 일, d:다 함}}  그 날 그 시각 칸에 할 일
+                              e(끝 시각)와 ref(이어진 숙제)는 tips.js 맨 위에 적어 두었다
      timetables/<id>.plans    {'<요일0-6>-<교시번호>': 할 일}         매주 되풀이하는 할 일
      timetables/<id>.periods[].k  칸의 종류를 직접 정할 때(KINDS의 이름)
      tasks/<id>.track, courses/<id>.track  'csat' 수능 대비 | 'naesin' 내신 대비 | 'etc' 그 밖
@@ -20,6 +21,7 @@
   function kindOf(b, course, period) {
     if (b?.x) return course?.mode === 'video' ? 'video' : /줌|zoom/i.test((course?.name || '') + (course?.note || '')) ? 'zoom' : 'academy';
     if (!b?.p) return 'etc';
+    if (b.p.own) return 'self'; /* 빈 시간에 직접 넣은 계획 */
     if (KINDS[period?.k]) return period.k;
     const hit = WORDS.find(([, re]) => re.test(b.t || '')) || (b.t ? null : WORDS.find(([, re]) => re.test(b.p.label || '')));
     return hit ? hit[0] : b.p.extra ? 'etc' : 'class'
@@ -33,7 +35,7 @@
   function planOf(day, start, timetable, weekday, index) {
     const own = day?.plans?.[start], t = String(own?.t ?? '').trim();
     if (t === '-') return null;
-    if (t) return { t, d: !!own.d, from: 'day' };
+    if (t) return { t, d: !!own.d, from: 'day', ...(own.ref ? { ref: own.ref } : {}) };
     const w = String(timetable?.plans?.[weekday + '-' + index] ?? '').trim();
     return w && w !== '-' ? { t: w, d: !!own?.d, from: 'week' } : null
   }
