@@ -2155,6 +2155,7 @@ html[data-ink=dark]{--violet:#d4bcff;--lavender:#33294a;--dpSky:#182844;--dpNigh
 .dpDate input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
 .dpNow{background:linear-gradient(90deg,var(--dpSky) 0 49%,transparent 79%),var(--dpNight) right 56%/auto 235% no-repeat,var(--dpSky);
   gap:10px;justify-content:space-between;padding:12px 22px;border-radius:20px;border:1px solid var(--line);box-shadow:var(--shade);isolation:isolate}
+.dpNote{margin:0 4px 8px;font-size:14px;font-weight:640;color:var(--soft);overflow-wrap:anywhere}
 .dpSummary{flex:1;text-align:left;font-size:15px;min-width:0;max-width:62%}
 .dpSummary strong{font-size:21px;margin-right:12px;letter-spacing:-.035em}
 .dpSummary span,.dpSummary small{display:block;font-size:13px;font-weight:680}
@@ -3279,10 +3280,13 @@ function spanOn(t, s) { if (holidayBlocks(t, s)) return 0; if (t.days?.length &&
 function setsOn(s) { const l = tts().map(id => ({ id, t: S.timetables[id], n: spanOn(S.timetables[id], s) })).filter(x => x.n && filled(x.t)), base = l.filter(x => !x.t.add).sort((a, b) => a.n - b.n || (b.t.from || '').localeCompare(a.t.from || ''))[0]; return [...(base ? [base.id] : []), ...l.filter(x => x.t.add).map(x => x.id)] }
 const typeOf = s => S.daytypes[S.days[s]?.type];
 const dayIds = s => idsForDay(s, S.days[s] || {});
+/* 그 날 메모의 첫 줄. 좁은 곳에서는 max 글자까지만 쓴다. */
+const dayNote = (s, max = 40) => { const t = String(S.days[s]?.note || '').trim().split(/\n/)[0].trim(), l = Array.from(t); return l.length > max ? l.slice(0, max - 1).join('') + '…' : t };
 /* 학교 안 가는 날이 닷새 넘게 이어지면 방학으로 본다. 사이의 주말과 공휴일은 이어 주기만 한다.
-   방학에는 학교 일정이 없다는 말을 따로 적지 않는다. 하루 이틀 쉬는 날에만 적는다. */
+   방학과 공휴일에는 학교 일정이 없다는 말을 따로 적지 않는다. 학기 중 하루 이틀 쉬는 날에만 적는다. */
 function onBreak(s) {
   if (!S.days[s]?.off) return false;
+  if (HOL[s]) return true;
   let n = 1;
   for (const step of [-1, 1]) for (let d = plus(s, step); n < 5; d = plus(d, step)) {
     if (S.days[d]?.off) n++;
@@ -3848,7 +3852,7 @@ function wkDays(days,all){
 }
 function agendaTools(s,list) {
   const plan=list.filter(r=>r.p),day=typeOf(s);
-  return `<div class="agendaBar"><div><b>${mdw(s)}${HOL[s]?' · '+E(HOL[s]):''}</b>${day?' · '+E(day.name):''}
+  return `<div class="agendaBar"><div><b>${mdw(s)}${HOL[s]?' · '+E(HOL[s]):''}</b>${day?' · '+E(day.name):''}${dayNote(s)?' · '+E(dayNote(s)):''}
     ${plan.length?'<span>할 일 '+plan.filter(r=>r.p.d).length+'/'+plan.length+'</span>':''}</div><button class="b" data-a="form" data-f="day" data-i="${s}">이 날만 바꾸기</button></div>`
 }
 function overview(days,all){
@@ -3919,7 +3923,7 @@ function sevenDayGrid(days,all) {
   const due=[...tks(),...hwsNow()].filter(i=>!i.done);
   return `<div class="paperWeek" style="--grid:${first}px ${most.map((n,i)=>'minmax(0,'+wide(n,i)+'fr)').join(' ')}">
     <div class="paperHead"><div>시각</div>${days.map((s,i)=>{
-      const n=due.filter(t=>t.due===s).length,ty=typeOf(s),info=[HOL[s],ty?.name,n&&'마감 '+n+'개'].filter(Boolean).join(' · ');
+      const n=due.filter(t=>t.due===s).length,ty=typeOf(s),info=[HOL[s],ty?.name,dayNote(s,10),n&&'마감 '+n+'개'].filter(Boolean).join(' · ');
       return `<button data-a="weekDetail" data-d="${s}" class="${s===T?'isToday ':''}${s===sel?'isPicked ':''}${!dow(s)||HOL[s]?'redDay':''}" aria-label="${mdw(s)} 일정 펼치기"><b>${D(s).getDate()} ${DN[dow(s)]}</b>${info?'<span>'+E(info)+'</span>':''}</button>`
     }).join('')}</div>
     ${all.some(day=>day.some(r=>r.a<0))?'<div class="noTimes"><span>기타</span>'+all.map(day=>'<div>'+day.filter(r=>r.a<0).map(r=>scheduleItem(r,true)).join('')+'</div>').join('')+'</div>':''}
@@ -4612,6 +4616,7 @@ function dayView(){
     <label>${stamp} ${dpGlyph('cal')}<input type="date" id="dpDate" aria-label="계획 날짜" value="${sel}"></label>
     <button aria-label="다음 날" data-a="dpDate" data-step="1">${dpAngle(1)}</button>
     <button class="dpReturn" data-a="dpDate" data-step="0">${today?'내일 계획':'오늘로'}</button></div>
+    ${HOL[sel]||dayNote(sel)?'<p class="dpNote">'+E([HOL[sel],dayNote(sel,80)].filter(Boolean).join(' · '))+'</p>':''}
     <div class="dpNow">
       <button class="dpSummary" data-a="dpJump" data-section="dpAgenda">
         <span>${today?'지금 '+hhmm(hm())+(!now?' · 빈 시간':''):sel<T?'지난 일정':'첫 일정'}${slot?'　'+(!now&&today?'다음 ':'')+E(timeSpan(slot.b)):''}</span>
