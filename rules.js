@@ -8,18 +8,19 @@
      exams/<id>  kind:'school'일 때 part:'mid' 중간고사 | 'final' 기말고사, to: 끝나는 날(YYYY-MM-DD) */
 (g => {
   const KINDS = {
-    class: '학교 수업', self: '자습', after: '방과후', video: '인강', academy: '학원', zoom: '줌 수업',
+    class: '학교 수업', self: '자습', after: '방과후', video: '인강', academy: '학원', zoom: '화상 수업',
     meal: '식사', move: '준비·이동', etc: '일정'
   };
   const MINOR = ['meal', 'move'];
   /* 칸에 적힌 글을 먼저 보고, 없으면 교시 이름을 본다. 위에 있는 규칙이 이긴다. */
+  const ONLINE = /줌|zoom|화상|구글\s?미트|google\s?meet/i;
   const WORDS = [
-    ['zoom', /줌|zoom|화상/i], ['self', /자습|자율\s?학습|야자|독서실/], ['after', /방과후|보충/], ['move', /기상|세면|청소|이동|준비|점호|귀사|귀가|등교|하교|취침/], ['meal', /식사|조식|중식|석식|급식|아침|점심|저녁/],
+    ['zoom', ONLINE], ['self', /자습|자율\s?학습|야자|독서실/], ['after', /방과후|보충/], ['move', /기상|세면|청소|이동|준비|점호|귀사|귀가|등교|하교|취침/], ['meal', /식사|조식|중식|석식|급식|아침|점심|저녁/],
     ['academy', /학원/], ['video', /인강|강의 듣기/]
   ];
   /* b는 화면의 blocks(날짜)가 만든 한 칸, course는 b.x가 있을 때 그 강좌 */
   function kindOf(b, course, period) {
-    if (b?.x) return course?.mode === 'video' ? 'video' : /줌|zoom/i.test((course?.name || '') + (course?.note || '')) ? 'zoom' : 'academy';
+    if (b?.x) return course?.mode === 'video' ? 'video' : ONLINE.test((course?.name || '') + (course?.note || '')) ? 'zoom' : 'academy';
     if (!b?.p) return 'etc';
     if (b.p.own) return 'self'; /* 빈 시간에 직접 넣은 계획 */
     if (KINDS[period?.k]) return period.k;
